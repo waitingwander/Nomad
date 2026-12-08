@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣數位游牧住宿地圖</title>
+<meta name="description" content="依區域整理台灣適合數位游牧的住宿地，歡迎投稿推薦。">
+<style>
+:root{--bg:#f4faff;--card:#fff;--ink:#17324d;--sea:#8ecbf5;--sun:#3b8fd6;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1a30;--card:#182845;--ink:#e8f2ff;--sea:#274a80;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 system-ui,"Noto Sans TC",sans-serif}
+header{background:linear-gradient(var(--sea),var(--bg));color:var(--ink);padding:72px 20px 56px}
+header div,main{max-width:760px;margin:auto}
+main{padding:20px}
+h1{margin:0 0 8px}
+.btn,button{display:inline-block;font:inherit;padding:6px 16px;border:2px solid var(--sun);border-radius:99px;background:transparent;color:inherit;cursor:pointer;text-decoration:none}
+button[aria-pressed="true"]{background:var(--sun);color:#fff}
+#filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+input{box-sizing:border-box;width:100%;font:inherit;padding:10px}
+article{background:var(--card);border-radius:20px;box-shadow:0 6px 24px #3b8fd622;padding:4px 22px;margin:14px 0}
+a{color:inherit}
+</style>
+</head>
+<body>
+<header><div>
+<h1>台灣數位游牧住宿地圖</h1>
+<p>依區域找能住也能工作的地方。</p>
+<a class="btn" id="add" href="#">推薦住宿地（審核後刊登）</a>
+</div></header>
+<main>
+<input id="q" placeholder="搜尋名稱、縣市或特色" aria-label="搜尋住宿地">
+<div id="filters"></div>
+<div id="list">載入中…</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+// ▼ 只需要改這兩行
+const FORM_URL = '';   // Google 表單的分享連結
+const CSV_URL  = '';   // 「公開」工作表發布成 CSV 的連結
+// ▲
+
+const regions = ['全部','北部','中部','南部','東部','離島'];
+let data = [], region = '全部';
+const $ = id => document.getElementById(id);
+
+if (FORM_URL) $('add').href = FORM_URL;
+
+function el(tag, text) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  return e;
+}
+
+function render() {
+  const key = $('q').value.trim().toLowerCase();
+  const rows = data.filter(d =>
+    (region === '全部' || d['區域'] === region) &&
+    Object.values(d).join(' ').toLowerCase().includes(key));
+  $('list').replaceChildren(...rows.map(d => {
+    const card = document.createElement('article');
+    card.append(el('h2', d['名稱']), el('p', d['區域'] + '，' + d['縣市']), el('p', d['介紹']));
+    if (/^https?:\/\//i.test(d['連結'] || '')) {
+      const a = el('a', '查看住宿網頁');
+      a.href = d['連結']; a.target = '_blank'; a.rel = 'noopener nofollow';
+      card.append(a, el('p', ''));
+    }
+    return card;
+  }));
+  if (!rows.length) $('list').textContent = '這裡還沒有住宿地，歡迎推薦第一個。';
+}
+
+regions.forEach(r => {
+  const b = el('button', r);
+  b.setAttribute('aria-pressed', r === region);
+  b.onclick = () => {
+    region = r;
+    [...$('filters').children].forEach(x => x.setAttribute('aria-pressed', x === b));
+    render();
+  };
+  $('filters').append(b);
+});
+$('q').oninput = render;
+
+if (CSV_URL) {
+  Papa.parse(CSV_URL, {
+    download: true, header: true, skipEmptyLines: true,
+    complete: res => { data = res.data; render(); },
+    error: () => { $('list').textContent = '資料載入失敗，請稍後重新整理。'; }
+  });
+} else {
+  data = [{'名稱':'範例住宿（請勿當真）','區域':'南部','縣市':'屏東縣','介紹':'網路穩定、有工作桌、可月租。'}];
+  render();
+}
+</script>
+</body>
+</html>
